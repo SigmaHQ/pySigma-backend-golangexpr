@@ -11,7 +11,7 @@ packages = [
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
-pysigma-backend-elasticsearch = "^2.0"
+pysigma-backend-elasticsearch = "^2.2.0"
 pysigma = "^2.2.0"
 
 [tool.poetry.group.dev.dependencies]
