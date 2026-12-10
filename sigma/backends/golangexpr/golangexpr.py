@@ -54,6 +54,28 @@ class GolangExprBackend(TextQueryBackend):
     field_escape_quote : ClassVar[bool] = True        # Escape quote string defined in field_quote
     field_escape_pattern : ClassVar[Pattern] = re.compile(r"\.")   # All matches of this pattern are prepended with the string contained in field_escape.
 
+    # Field name segments that can't be written as plain identifier, because they contain other
+    # characters (e.g. -, space or @) or are keywords of the expr language, are accessed as
+    # $env?.["segment"] instead (see escape_and_quote_field).
+    expr_identifier_pattern : ClassVar[Pattern] = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    expr_keywords : ClassVar[frozenset] = frozenset({
+        "and", "or", "not", "in", "matches", "contains", "startsWith", "endsWith",
+        "let", "if", "else", "true", "false", "nil",
+    })
+
+    def escape_and_quote_field(self, field_name: str) -> str:
+        segments = field_name.split(".")
+        if all(
+            self.expr_identifier_pattern.match(segment) and segment not in self.expr_keywords
+            for segment in segments
+        ):  # plain identifiers: a?.b
+            return super().escape_and_quote_field(field_name)
+        # otherwise every segment is accessed by its name as string literal: $env?.["a"]?.["b-c"]
+        return "$env" + "".join(
+            '?.["' + segment.replace("\\", "\\\\").replace('"', '\\"') + '"]'
+            for segment in segments
+        )
+
     ## Values
     str_quote       : ClassVar[str] = '"'     # string quoting character (added as escaping character)
     escape_char     : ClassVar[str] = "\\"    # Escaping character for special characrers inside string
