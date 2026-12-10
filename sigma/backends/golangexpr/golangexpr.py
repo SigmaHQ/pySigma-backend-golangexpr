@@ -122,8 +122,11 @@ class GolangExprBackend(TextQueryBackend):
     field_null_expression : ClassVar[str] = "{field} == nil"          # Expression for field has null value as format string with {field} placeholder for field name
 
     # Field existence condition expressions.
-    field_exists_expression : ClassVar[str] = "{field} in $env"             # Expression for field existence as format string with {field} placeholder for field name
-    field_not_exists_expression : ClassVar[str] = "not ({field} in $env)"      # Expression for field non-existence as format string with {field} placeholder for field name. If not set, field_exists_expression is negated with boolean NOT.
+    # The in operator checks if the map on its right side has the key on its left side. The field
+    # name is used as string literal ({name}) and looked up in $env or, for nested fields (a.b.c),
+    # in the parent map ({parent}, see convert_condition_field_exists).
+    field_exists_expression : ClassVar[str] = "{name} in {parent}"             # Expression for field existence as format string with {name} and {parent} placeholders
+    field_not_exists_expression : ClassVar[str] = "not ({name} in {parent})"    # Expression for field non-existence as format string with {name} and {parent} placeholders
 
     # Field value in list, e.g. "field in (value list)" or "field containsall (value list)"
     convert_or_as_in : ClassVar[bool] = False                     # Convert OR as in-expression
@@ -200,3 +203,31 @@ class GolangExprBackend(TextQueryBackend):
             return self.quote_string(converted)
         else:
             return converted
+
+    @staticmethod
+    def _str_literal(s: str) -> str:
+        """Quote s as expr string literal."""
+        return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    def _field_exists_placeholders(self, field: str) -> Dict[str, str]:
+        """Placeholders for field_(not_)exists_expression: the last segment of the field name as
+        string literal and the map that should contain it. Nested fields are looked up with
+        optional chaining and fall back to an empty map, so a missing parent doesn't abort the
+        evaluation of the whole expression."""
+        *parents, name = field.split(".")
+        if parents:
+            parent = "($env" + "".join(f"?.[{self._str_literal(p)}]" for p in parents) + " ?? {})"
+        else:
+            parent = "$env"
+        return {"name": self._str_literal(name), "parent": parent}
+
+    def convert_condition_field_exists(
+        self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
+    ) -> str:
+        """Field existence is checked by name, not by the value of the field."""
+        return self.field_exists_expression.format(**self._field_exists_placeholders(cond.field))
+
+    def convert_condition_field_not_exists(
+        self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
+    ) -> str:
+        return self.field_not_exists_expression.format(**self._field_exists_placeholders(cond.field))
