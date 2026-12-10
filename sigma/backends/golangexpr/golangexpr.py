@@ -6,12 +6,14 @@ from sigma.types import SigmaCompareExpression, SigmaRegularExpression, SigmaReg
 import re
 from sigma.types import SigmaString, SpecialChars
 from sigma.conversion.deferred import DeferredQueryExpression
+from sigma.exceptions import SigmaFeatureNotSupportedByBackendError
 from sigma.conditions import (
     ConditionItem,
     ConditionOR,
     ConditionAND,
     ConditionNOT,
     ConditionFieldEqualsValueExpression,
+    ConditionValueExpression,
 )
 from typing import ClassVar, Dict, Tuple, Pattern, List, Any, Optional, Union
 
@@ -134,15 +136,33 @@ class GolangExprBackend(TextQueryBackend):
     and_in_operator : ClassVar[str] = "contains-all"    # Operator used to convert AND into in-expressions. Must be set if convert_and_as_in is set
     list_separator : ClassVar[str] = ", "               # List element separator
 
-    # Value not bound to a field
-    unbound_value_str_expression : ClassVar[str] = '"{value}"'   # Expression for string value not bound to a field as format string with placeholder {value}
-    unbound_value_num_expression : ClassVar[str] = '{value}'     # Expression for number value not bound to a field as format string with placeholder {value}
-    unbound_value_re_expression : ClassVar[str] = '_=~{value}'   # Expression for regular expression not bound to a field as format string with placeholder {value} and {flag_x} as described for re_expression
+    # Value not bound to a field: expr has no full-text search over the whole event, so keyword
+    # detections are rejected (see convert_condition_val_* below).
+    unbound_value_str_expression : ClassVar[Optional[str]] = None
+    unbound_value_num_expression : ClassVar[Optional[str]] = None
+    unbound_value_re_expression : ClassVar[Optional[str]] = None
 
     # Query finalization: appending and concatenating deferred query part
     deferred_start : ClassVar[str] = "\n| "               # String used as separator between main query and deferred parts
     deferred_separator : ClassVar[str] = "\n| "           # String used to join multiple deferred query parts
     deferred_only_query : ClassVar[str] = "*"            # String used as query if final query only contains deferred expression
+
+    # Keywords (values not bound to a field) can't be expressed in expr
+    def _reject_keyword(self, cond: ConditionValueExpression) -> None:
+        raise SigmaFeatureNotSupportedByBackendError(
+            "Keyword detections (values without a field name) are not supported by the Golang Expr backend. "
+            "Map the value to a field, e.g. with a processing pipeline.",
+            source=cond.source,
+        )
+
+    def convert_condition_val_str(self, cond: ConditionValueExpression, state: ConversionState) -> str:
+        self._reject_keyword(cond)
+
+    def convert_condition_val_num(self, cond: ConditionValueExpression, state: ConversionState) -> str:
+        self._reject_keyword(cond)
+
+    def convert_condition_val_re(self, cond: ConditionValueExpression, state: ConversionState) -> str:
+        self._reject_keyword(cond)
 
     # replace because of "not (....)"
     def convert_condition_not(

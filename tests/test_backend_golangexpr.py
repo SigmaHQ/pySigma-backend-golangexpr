@@ -3,6 +3,7 @@ from sigma.collection import SigmaCollection
 from sigma.backends.golangexpr import GolangExprBackend
 from sigma.pipelines.elasticsearch.windows import ecs_windows
 from sigma.processing.resolver import ProcessingPipelineResolver
+from sigma.exceptions import SigmaFeatureNotSupportedByBackendError
 
 @pytest.fixture
 def golangexpr_backend():
@@ -403,6 +404,49 @@ def test_golangexpr_contains_all(golangexpr_backend : GolangExprBackend):
                 condition: all of sel*
         """)
     ) == ['lower(field) contains lower("value1") and lower(field) contains lower("value2") and (lower(field) contains lower("value1") or lower(field) contains lower("value2"))']
+
+@pytest.mark.parametrize(
+    "keywords",
+    [
+        "- foo",
+        "- 123",
+        "'|re': 'foo.*bar'",
+    ],
+    ids=["string", "number", "regex"],
+)
+def test_golangexpr_keywords_unsupported(golangexpr_backend : GolangExprBackend, keywords):
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError, match="Keyword detections"):
+        golangexpr_backend.convert(
+            SigmaCollection.from_yaml(f"""
+                title: Test
+                status: test
+                logsource:
+                    category: test_category
+                    product: test_product
+                detection:
+                    keywords:
+                        {keywords}
+                    condition: keywords
+            """)
+        )
+
+def test_golangexpr_keywords_with_field_unsupported(golangexpr_backend : GolangExprBackend):
+    with pytest.raises(SigmaFeatureNotSupportedByBackendError, match="Keyword detections"):
+        golangexpr_backend.convert(
+            SigmaCollection.from_yaml("""
+                title: Test
+                status: test
+                logsource:
+                    category: test_category
+                    product: test_product
+                detection:
+                    sel:
+                        fieldA: valueA
+                    keywords:
+                        - foo
+                    condition: sel and keywords
+            """)
+        )
 
 def test_golangexpr_FieldChain():
     piperesolver = ProcessingPipelineResolver()
