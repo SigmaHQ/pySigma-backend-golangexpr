@@ -35,8 +35,11 @@ class GolangExprBackend(TextQueryBackend):
     and_token : ClassVar[str] = "and"
     not_token : ClassVar[str] = "not"
     eq_token : ClassVar[str] = " == "  # Token inserted between field and value (without separator)
+    # Sigma string matching is case-insensitive by default. Field values are converted with
+    # string(... ?? "") before lower() or matches is applied, so missing (nil) or non-string
+    # values don't abort the evaluation of the whole expression.
     eq_expression: ClassVar[str] = (
-        "lower({field}){backend.eq_token}lower({value})"  # Expression for field = value
+        'lower(string({field} ?? "")){backend.eq_token}lower({value})'  # Expression for field = value
     )
 
     # String output
@@ -67,16 +70,21 @@ class GolangExprBackend(TextQueryBackend):
     }
 
     # String matching operators. if none is appropriate eq_token is used.
-    startswith_expression : ClassVar[str] = "lower({field}) startsWith lower({value})"
-    endswith_expression   : ClassVar[str] = "lower({field}) endsWith lower({value})"
-    contains_expression   : ClassVar[str] = "lower({field}) contains lower({value})"
-    wildcard_match_expression : ClassVar[str] = "{field} matches \"{regex}\""      # Special expression if wildcards can't be matched with the eq_token operator
+    startswith_expression : ClassVar[str] = 'lower(string({field} ?? "")) startsWith lower({value})'
+    endswith_expression   : ClassVar[str] = 'lower(string({field} ?? "")) endsWith lower({value})'
+    contains_expression   : ClassVar[str] = 'lower(string({field} ?? "")) contains lower({value})'
+    # Special expression if wildcards can't be matched with the eq_token operator. Anchored, because
+    # Sigma wildcard values must match the whole field value, and case-insensitive like all other
+    # string matches. (?s) lets the * wildcard match line breaks.
+    wildcard_match_expression : ClassVar[str] = 'string({field} ?? "") matches "(?is)^{regex}$"'
+    # Same for case-sensitive (|cased) values with wildcards (not a pySigma base class setting).
+    case_sensitive_wildcard_match_expression : ClassVar[str] = 'string({field} ?? "") matches "(?s)^{regex}$"'
 
     # Regular expressions
     # Regular expression query as format string with placeholders {field}, {regex}, {flag_x} where x
     # is one of the flags shortcuts supported by Sigma (currently i, m and s) and refers to the
     # token stored in the class variable re_flags.
-    re_expression : ClassVar[str] = "{field} matches \"{regex}\""
+    re_expression : ClassVar[str] = 'string({field} ?? "") matches "{regex}"'
     re_escape_char : ClassVar[str] = "\\"               # Character used for escaping in regular expressions
     re_escape : ClassVar[Tuple[str]] = ("\"")               # List of strings that are escaped
     re_escape_escape_char : bool = True                 # If True, the escape character is also escaped
@@ -96,9 +104,9 @@ class GolangExprBackend(TextQueryBackend):
     case_sensitive_match_expression : ClassVar[str] = "{field} == {value}"
     # Case sensitive string matching operators similar to standard string matching. If not provided,
     # case_sensitive_match_expression is used.
-    case_sensitive_startswith_expression : ClassVar[str] = "{field}) casematch_startswith lower({value}"
-    case_sensitive_endswith_expression   : ClassVar[str] = "{field}) casematch_endswith lower({value}"
-    case_sensitive_contains_expression   : ClassVar[str] = "{field}) casematch_contains lower({value}"
+    case_sensitive_startswith_expression : ClassVar[str] = 'string({field} ?? "") startsWith {value}'
+    case_sensitive_endswith_expression   : ClassVar[str] = 'string({field} ?? "") endsWith {value}'
+    case_sensitive_contains_expression   : ClassVar[str] = 'string({field} ?? "") contains {value}'
 
     # CIDR expressions: define CIDR matching if backend has native support. Else pySigma expands
     # CIDR values into string wildcard matches.
@@ -166,6 +174,29 @@ class GolangExprBackend(TextQueryBackend):
         except TypeError:  # pragma: no cover
             raise NotImplementedError("Operator 'not' not supported by the backend")
     
+    def convert_condition_field_eq_val_str_case_sensitive(
+        self, cond: ConditionFieldEqualsValueExpression, state: ConversionState
+    ) -> Union[str, DeferredQueryExpression]:
+        """Case-sensitive (|cased) string matching. Values with wildcards that can't be expressed
+        with startsWith, endsWith or contains are converted into an anchored regular expression
+        match instead of a literal comparison."""
+        value = cond.value
+        if isinstance(value, SigmaString) and value.contains_special():
+            wildcard = SpecialChars.WILDCARD_MULTI
+            plain_prefix = value.endswith(wildcard) and not value[:-1].contains_special()
+            plain_suffix = value.startswith(wildcard) and not value[1:].contains_special()
+            plain_infix = (
+                value.startswith(wildcard)
+                and value.endswith(wildcard)
+                and not value[1:-1].contains_special()
+            )
+            if not (plain_prefix or plain_suffix or plain_infix):
+                return self.case_sensitive_wildcard_match_expression.format(
+                    field=self.escape_and_quote_field(cond.field),
+                    regex=self.convert_value_re(value.to_regex(self.add_escaped_re), state),
+                )
+        return super().convert_condition_field_eq_val_str_case_sensitive(cond, state)
+
     # took this from https://github.com/IBM/pySigma-backend-QRadar-AQL
     def convert_value_str(self, s: SigmaString, state: ConversionState) -> str:
         """

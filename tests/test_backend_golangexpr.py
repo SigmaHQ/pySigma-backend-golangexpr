@@ -23,7 +23,7 @@ def test_golangexpr_and_expression1(golangexpr_backend : GolangExprBackend):
                         - '-f'
                 condition: selection
         """)
-    ) == [r'lower(ServiceFileName) contains lower("\"set") and lower(ServiceFileName) contains lower("-f")']
+    ) == [r'lower(string(ServiceFileName ?? "")) contains lower("\"set") and lower(string(ServiceFileName ?? "")) contains lower("-f")']
 
 def test_golangexpr_and_expression2(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -39,7 +39,7 @@ def test_golangexpr_and_expression2(golangexpr_backend : GolangExprBackend):
                     fieldB: valueB
                 condition: sel
         """)
-    ) == ['lower(fieldA) == lower("valueA") and lower(fieldB) == lower("valueB")']
+    ) == ['lower(string(fieldA ?? "")) == lower("valueA") and lower(string(fieldB ?? "")) == lower("valueB")']
 
 def test_golangexpr_or_expression(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -56,7 +56,7 @@ def test_golangexpr_or_expression(golangexpr_backend : GolangExprBackend):
                     fieldB: valueB
                 condition: 1 of sel*
         """)
-    ) == ['lower(fieldA) == lower("valueA") or lower(fieldB) == lower("valueB")']
+    ) == ['lower(string(fieldA ?? "")) == lower("valueA") or lower(string(fieldB ?? "")) == lower("valueB")']
 
 def test_golangexpr_and_or_expression(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -76,7 +76,7 @@ def test_golangexpr_and_or_expression(golangexpr_backend : GolangExprBackend):
                         - valueB2
                 condition: sel
         """)
-    ) == ['(lower(fieldA) == lower("valueA1") or lower(fieldA) == lower("valueA2")) and (lower(fieldB) == lower("valueB1") or lower(fieldB) == lower("valueB2"))']
+    ) == ['(lower(string(fieldA ?? "")) == lower("valueA1") or lower(string(fieldA ?? "")) == lower("valueA2")) and (lower(string(fieldB ?? "")) == lower("valueB1") or lower(string(fieldB ?? "")) == lower("valueB2"))']
 
 def test_golangexpr_or_and_expression(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -95,7 +95,7 @@ def test_golangexpr_or_and_expression(golangexpr_backend : GolangExprBackend):
                     fieldB: valueB2
                 condition: 1 of sel*
         """)
-    ) == ['lower(fieldA) == lower("valueA1") and lower(fieldB) == lower("valueB1") or lower(fieldA) == lower("valueA2") and lower(fieldB) == lower("valueB2")']
+    ) == ['lower(string(fieldA ?? "")) == lower("valueA1") and lower(string(fieldB ?? "")) == lower("valueB1") or lower(string(fieldA ?? "")) == lower("valueA2") and lower(string(fieldB ?? "")) == lower("valueB2")']
 
 def test_golangexpr_in_expression1(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -113,7 +113,7 @@ def test_golangexpr_in_expression1(golangexpr_backend : GolangExprBackend):
                         - valueC*
                 condition: sel
         """)
-    ) == ['lower(fieldA) == lower("valueA") or lower(fieldA) == lower("valueB") or lower(fieldA) startsWith lower("valueC")']
+    ) == ['lower(string(fieldA ?? "")) == lower("valueA") or lower(string(fieldA ?? "")) == lower("valueB") or lower(string(fieldA ?? "")) startsWith lower("valueC")']
 
 def test_golangexpr_regex_query1(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -129,7 +129,7 @@ def test_golangexpr_regex_query1(golangexpr_backend : GolangExprBackend):
                     fieldB: foo
                 condition: sel
         """)
-    ) == ['fieldA matches "foo.*bar" and lower(fieldB) == lower("foo")']
+    ) == ['string(fieldA ?? "") matches "foo.*bar" and lower(string(fieldB ?? "")) == lower("foo")']
 
 def test_golangexpr_cidr_query(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -144,7 +144,7 @@ def test_golangexpr_cidr_query(golangexpr_backend : GolangExprBackend):
                     field|cidr: 192.168.0.0/16
                 condition: sel
         """)
-    ) == ['lower(field) startsWith lower("192.168.")']
+    ) == ['lower(string(field ?? "")) startsWith lower("192.168.")']
 
 def test_golangexpr_win_path_backslash_1(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -160,7 +160,7 @@ def test_golangexpr_win_path_backslash_1(golangexpr_backend : GolangExprBackend)
                     LocalName|contains:
                     - 'C:\Users\Public\'
         """)
-    ) == [r'lower(LocalName) contains lower("C:\\Users\\Public\\")']
+    ) == [r'lower(string(LocalName ?? "")) contains lower("C:\\Users\\Public\\")']
 
 def test_golangexpr_win_path_backslash_2(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -178,7 +178,7 @@ def test_golangexpr_win_path_backslash_2(golangexpr_backend : GolangExprBackend)
                     CommandLine|contains|windash: ' -LoadDLL '
                 condition: all of selection_*
         """)
-    ) == [r'(lower(Image) endsWith lower("\\certoc.exe") or lower(OriginalFileName) == lower("CertOC.exe")) and (lower(CommandLine) contains lower(" -LoadDLL ") or lower(CommandLine) contains lower(" /LoadDLL ") or lower(CommandLine) contains lower(" –LoadDLL ") or lower(CommandLine) contains lower(" —LoadDLL ") or lower(CommandLine) contains lower(" ―LoadDLL "))']
+    ) == [r'(lower(string(Image ?? "")) endsWith lower("\\certoc.exe") or lower(string(OriginalFileName ?? "")) == lower("CertOC.exe")) and (lower(string(CommandLine ?? "")) contains lower(" -LoadDLL ") or lower(string(CommandLine ?? "")) contains lower(" /LoadDLL ") or lower(string(CommandLine ?? "")) contains lower(" –LoadDLL ") or lower(string(CommandLine ?? "")) contains lower(" —LoadDLL ") or lower(string(CommandLine ?? "")) contains lower(" ―LoadDLL "))']
 
 def test_golangexpr_in_expression2(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -198,7 +198,7 @@ def test_golangexpr_in_expression2(golangexpr_backend : GolangExprBackend):
                         - '*value'
                 condition: sel
         """)
-    ) == ['lower(fieldA) == lower("valueA") or lower(fieldA) == lower("valueB") or lower(fieldA) startsWith lower("valueC") or fieldA matches "val.*ue" or lower(fieldA) endsWith lower("value")']
+    ) == ['lower(string(fieldA ?? "")) == lower("valueA") or lower(string(fieldA ?? "")) == lower("valueB") or lower(string(fieldA ?? "")) startsWith lower("valueC") or string(fieldA ?? "") matches "(?is)^val.*ue$" or lower(string(fieldA ?? "")) endsWith lower("value")']
 
 def test_golangexpr_regex_query2(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -214,7 +214,7 @@ def test_golangexpr_regex_query2(golangexpr_backend : GolangExprBackend):
                     fieldB: foo
                 condition: sel
         """)
-    ) == ['fieldA matches "foo.*bar" and lower(fieldB) == lower("foo")']
+    ) == ['string(fieldA ?? "") matches "foo.*bar" and lower(string(fieldB ?? "")) == lower("foo")']
 
 def test_golangexpr_regex_query3(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -229,7 +229,7 @@ def test_golangexpr_regex_query3(golangexpr_backend : GolangExprBackend):
                     fieldA|re: 'foo.*bar\w'
                 condition: sel
         """)
-    ) == [r'fieldA matches "foo.*bar\\w"']
+    ) == [r'string(fieldA ?? "") matches "foo.*bar\\w"']
 
 def test_golangexpr_regex_query4(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -244,7 +244,7 @@ def test_golangexpr_regex_query4(golangexpr_backend : GolangExprBackend):
                     fieldA|re: 'foo.*bar\w"'
                 condition: sel
         """)
-    ) == [r'fieldA matches "foo.*bar\\w\""']
+    ) == [r'string(fieldA ?? "") matches "foo.*bar\\w\""']
 
 def test_golangexpr_regex_query5(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -259,7 +259,7 @@ def test_golangexpr_regex_query5(golangexpr_backend : GolangExprBackend):
                     fieldA|re: 'foo.*bar\[[az]'
                 condition: sel
         """)
-    ) == [r'fieldA matches "foo.*bar\\[[az]"']
+    ) == [r'string(fieldA ?? "") matches "foo.*bar\\[[az]"']
 
 def test_golangexpr_regex_query6(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -274,7 +274,7 @@ def test_golangexpr_regex_query6(golangexpr_backend : GolangExprBackend):
                     fieldA|re: 'foo.*bar"'
                 condition: sel
         """)
-    ) == [r'fieldA matches "foo.*bar\""']
+    ) == [r'string(fieldA ?? "") matches "foo.*bar\""']
 
 def test_golangexpr_regex_query_caseinsensitive(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -290,7 +290,7 @@ def test_golangexpr_regex_query_caseinsensitive(golangexpr_backend : GolangExprB
                     fieldB: foo
                 condition: sel
         """)
-    ) == ['fieldA matches "(?i)foo.*bar" and lower(fieldB) == lower("foo")']
+    ) == ['string(fieldA ?? "") matches "(?i)foo.*bar" and lower(string(fieldB ?? "")) == lower("foo")']
 
 def test_golangexpr_startendsWith_and_endswith_query(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -306,7 +306,7 @@ def test_golangexpr_startendsWith_and_endswith_query(golangexpr_backend : Golang
                     fieldB|endswith: bar
                 condition: sel
         """)
-    ) == ['lower(fieldA) startsWith lower("foo") and lower(fieldB) endsWith lower("bar")']
+    ) == ['lower(string(fieldA ?? "")) startsWith lower("foo") and lower(string(fieldB ?? "")) endsWith lower("bar")']
 
 def test_golangexpr_startendsWith_and_not_endswith_query(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -323,7 +323,7 @@ def test_golangexpr_startendsWith_and_not_endswith_query(golangexpr_backend : Go
                     fieldB|endswith: bar
                 condition: sel1 and not sel2
         """)
-    ) == ['lower(fieldA) startsWith lower("foo") and not (lower(fieldB) endsWith lower("bar"))']
+    ) == ['lower(string(fieldA ?? "")) startsWith lower("foo") and not (lower(string(fieldB ?? "")) endsWith lower("bar"))']
 
 def test_golangexpr_contains_or_query(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -341,7 +341,7 @@ def test_golangexpr_contains_or_query(golangexpr_backend : GolangExprBackend):
                      - 'hiya'
                 condition: selection
         """)
-    ) == ['lower(greeting) contains lower("hello!") or lower(greeting) contains lower("hi there!") or lower(greeting) contains lower("hiya")']
+    ) == ['lower(string(greeting ?? "")) contains lower("hello!") or lower(string(greeting ?? "")) contains lower("hi there!") or lower(string(greeting ?? "")) contains lower("hiya")']
 
 def test_golangexpr_complex_query(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -366,7 +366,7 @@ def test_golangexpr_complex_query(golangexpr_backend : GolangExprBackend):
                         - ' -W Hidden '
                 condition: all of selection*
         """)
-    ) == [r'lower(IntegrityLevel) == lower("System") and (lower(User) contains lower("AUTHORI") or lower(User) contains lower("AUTORI")) and (lower(Image) endsWith lower("\\calc.exe") or lower(Image) endsWith lower("\\wscript.exe") or lower(CommandLine) contains lower(" -NoP ") or lower(CommandLine) contains lower(" -W Hidden "))']
+    ) == [r'lower(string(IntegrityLevel ?? "")) == lower("System") and (lower(string(User ?? "")) contains lower("AUTHORI") or lower(string(User ?? "")) contains lower("AUTORI")) and (lower(string(Image ?? "")) endsWith lower("\\calc.exe") or lower(string(Image ?? "")) endsWith lower("\\wscript.exe") or lower(string(CommandLine ?? "")) contains lower(" -NoP ") or lower(string(CommandLine ?? "")) contains lower(" -W Hidden "))']
 
 def test_golangexpr_special_values_query(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -381,7 +381,7 @@ def test_golangexpr_special_values_query(golangexpr_backend : GolangExprBackend)
                     field: 'foo\nbar'
                 condition: sel
         """)
-    ) == [r'lower(field) == lower("foo\\nbar")']
+    ) == [r'lower(string(field ?? "")) == lower("foo\\nbar")']
 
 def test_golangexpr_contains_all(golangexpr_backend : GolangExprBackend):
     assert golangexpr_backend.convert(
@@ -402,7 +402,7 @@ def test_golangexpr_contains_all(golangexpr_backend : GolangExprBackend):
                         - value2
                 condition: all of sel*
         """)
-    ) == ['lower(field) contains lower("value1") and lower(field) contains lower("value2") and (lower(field) contains lower("value1") or lower(field) contains lower("value2"))']
+    ) == ['lower(string(field ?? "")) contains lower("value1") and lower(string(field ?? "")) contains lower("value2") and (lower(string(field ?? "")) contains lower("value1") or lower(string(field ?? "")) contains lower("value2"))']
 
 def test_golangexpr_FieldChain():
     piperesolver = ProcessingPipelineResolver()
@@ -422,9 +422,80 @@ def test_golangexpr_FieldChain():
                         - '-f'
                 condition: selection
         """)
-    ) == [r'lower(winlog?.channel) == lower("Security") and lower(process?.command_line) contains lower("\"set") and lower(process?.command_line) contains lower("-f")']
+    ) == [r'lower(string(winlog?.channel ?? "")) == lower("Security") and lower(string(process?.command_line ?? "")) contains lower("\"set") and lower(string(process?.command_line ?? "")) contains lower("-f")']
 
 # NOT POSSIBLE IN Expr
+def _convert_detection(backend : GolangExprBackend, detection : str):
+    return backend.convert(
+        SigmaCollection.from_yaml(f"""
+            title: Test
+            status: test
+            logsource:
+                category: test_category
+                product: test_product
+            detection:
+{detection}
+        """)
+    )
+
+def test_golangexpr_wildcard_anchored_case_insensitive(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA: 'va?ue.*x'
+                condition: sel
+    """) == [r'string(fieldA ?? "") matches "(?is)^va.ue\\..*x$"']
+
+def test_golangexpr_cased_equals(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA|cased: 'Value'
+                condition: sel
+    """) == ['fieldA == "Value"']
+
+def test_golangexpr_cased_startswith(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA|cased|startswith: 'Val'
+                condition: sel
+    """) == ['string(fieldA ?? "") startsWith "Val"']
+
+def test_golangexpr_cased_endswith(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA|cased|endswith: 'Lue'
+                condition: sel
+    """) == ['string(fieldA ?? "") endsWith "Lue"']
+
+def test_golangexpr_cased_contains(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA|cased|contains: 'aLu'
+                condition: sel
+    """) == ['string(fieldA ?? "") contains "aLu"']
+
+def test_golangexpr_cased_wildcard(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA|cased: 'V*l?e'
+                condition: sel
+    """) == ['string(fieldA ?? "") matches "(?s)^V.*l.e$"']
+
+def test_golangexpr_cased_contains_with_inner_wildcard(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA|cased|contains: 'a*u'
+                condition: sel
+    """) == ['string(fieldA ?? "") matches "(?s)^.*a.*u.*$"']
+
+def test_golangexpr_cased_not_contains(golangexpr_backend : GolangExprBackend):
+    assert _convert_detection(golangexpr_backend, """
+                sel:
+                    fieldA: 'foo'
+                filter:
+                    fieldB|cased|contains: 'Bar'
+                condition: sel and not filter
+    """) == ['lower(string(fieldA ?? "")) == lower("foo") and not (string(fieldB ?? "") contains "Bar")']
+
 # def test_golangexpr_field_name_with_whitespace(golangexpr_backend : GolangExprBackend):
 #     assert golangexpr_backend.convert(
 #         SigmaCollection.from_yaml("""
