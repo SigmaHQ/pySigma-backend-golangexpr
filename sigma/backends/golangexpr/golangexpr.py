@@ -1,4 +1,5 @@
 from sigma.conversion.state import ConversionState
+from sigma.exceptions import SigmaValueError
 from sigma.rule import SigmaRule
 from sigma.conversion.base import TextQueryBackend
 from sigma.conditions import ConditionItem, ConditionAND, ConditionOR, ConditionNOT
